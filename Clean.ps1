@@ -26,6 +26,9 @@ function Invoke-SystemCleanup {
 
     $ErrorActionPreference = 'SilentlyContinue'
     $ProgressPreference = 'SilentlyContinue'
+    $ConfirmPreference = 'None'
+    $DebugPreference = 'SilentlyContinue'
+    $VerbosePreference = 'SilentlyContinue'
 
     $isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
         [Security.Principal.WindowsBuiltInRole]::Administrator
@@ -59,7 +62,7 @@ function Invoke-SystemCleanup {
             $items = Get-ChildItem -LiteralPath $Path -File -Recurse -Force -ErrorAction SilentlyContinue
             foreach ($item in $items) {
                 try {
-                    Remove-Item -LiteralPath $item.FullName -Force -ErrorAction Stop
+                    Remove-Item -LiteralPath $item.FullName -Force -Confirm:$false -ErrorAction Stop
                     $result.Removed++
                 } catch {
                     $result.Skipped++
@@ -69,7 +72,7 @@ function Invoke-SystemCleanup {
             $items = Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue
             foreach ($item in $items) {
                 try {
-                    Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+                    Remove-Item -LiteralPath $item.FullName -Recurse -Force -Confirm:$false -ErrorAction Stop
                     $result.Removed++
                 } catch {
                     $result.Skipped++
@@ -92,7 +95,7 @@ function Invoke-SystemCleanup {
             $browserProcs = @("chrome", "msedge", "brave", "opera", "vivaldi", "firefox", "iexplore")
             foreach ($bp in $browserProcs) {
                 try {
-                    Get-Process -Name $bp -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                    Get-Process -Name $bp -ErrorAction SilentlyContinue | Stop-Process -Force -Confirm:$false -ErrorAction SilentlyContinue
                 } catch {}
             }
             Start-Sleep -Milliseconds 800
@@ -161,7 +164,11 @@ function Invoke-SystemCleanup {
                     $fullFile = Join-Path $pDir $fName
                     if (Test-Path -LiteralPath $fullFile) {
                         try {
-                            Remove-Item -LiteralPath $fullFile -Force -ErrorAction Stop
+                            if (Test-Path -LiteralPath $fullFile -PathType Container) {
+                                Remove-Item -LiteralPath $fullFile -Recurse -Force -Confirm:$false -ErrorAction Stop
+                            } else {
+                                Remove-Item -LiteralPath $fullFile -Force -Confirm:$false -ErrorAction Stop
+                            }
                             $browserRemoved++
                         } catch {
                             $browserSkipped++
@@ -198,7 +205,7 @@ function Invoke-SystemCleanup {
                     $target = Join-Path $fp.FullName $fName
                     if (Test-Path -LiteralPath $target) {
                         try {
-                            Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop
+                            Remove-Item -LiteralPath $target -Recurse -Force -Confirm:$false -ErrorAction Stop
                             $browserRemoved++
                         } catch {
                             $browserSkipped++
@@ -330,7 +337,7 @@ function Invoke-SystemCleanup {
                 $files = Get-ChildItem -LiteralPath $rt -File -Force -ErrorAction SilentlyContinue
                 foreach ($f in $files) {
                     try {
-                        Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop
+                        Remove-Item -LiteralPath $f.FullName -Force -Confirm:$false -ErrorAction Stop
                         $traceRemoved++
                     } catch {
                         $traceSkipped++
@@ -356,7 +363,7 @@ function Invoke-SystemCleanup {
                         Where-Object { $_.Name -notmatch '^PS' }
                     foreach ($p in $props) {
                         try {
-                            Remove-ItemProperty -LiteralPath $mk -Name $p.Name -ErrorAction Stop
+                            Remove-ItemProperty -LiteralPath $mk -Name $p.Name -Force -Confirm:$false -ErrorAction Stop
                             $traceRemoved++
                         } catch {
                             $traceSkipped++
@@ -365,7 +372,7 @@ function Invoke-SystemCleanup {
                     $subKeys = Get-ChildItem -LiteralPath $mk -Force -ErrorAction SilentlyContinue
                     foreach ($sk in $subKeys) {
                         try {
-                            Remove-Item -LiteralPath $sk.FullName -Recurse -Force -ErrorAction Stop
+                            Remove-Item -LiteralPath $sk.FullName -Recurse -Force -Confirm:$false -ErrorAction Stop
                             $traceRemoved++
                         } catch {
                             $traceSkipped++
@@ -377,10 +384,10 @@ function Invoke-SystemCleanup {
             }
         }
 
-        try { Clear-DnsClientCache -ErrorAction Stop } catch {}
-        try { & ipconfig.exe /flushdns 2>$null | Out-Null } catch {}
-        try { & arp.exe -d * 2>$null | Out-Null } catch {}
-        try { & nbtstat.exe -R 2>$null | Out-Null } catch {}
+        try { Clear-DnsClientCache -Confirm:$false -ErrorAction Stop } catch {}
+        try { & cmd.exe /d /c "ipconfig /flushdns >nul 2>&1" } catch {}
+        try { & cmd.exe /d /c "arp -d * >nul 2>&1" } catch {}
+        try { & cmd.exe /d /c "nbtstat -R >nul 2>&1" } catch {}
 
         $logsToClear = @(
             "Application",
@@ -393,7 +400,7 @@ function Invoke-SystemCleanup {
         )
         foreach ($logName in $logsToClear) {
             try {
-                & wevtutil.exe cl "$logName" 2>$null | Out-Null
+                & cmd.exe /d /c "wevtutil cl `"$logName`" >nul 2>&1"
                 if ($LASTEXITCODE -eq 0) {
                     $traceRemoved++
                 } else {
@@ -407,8 +414,8 @@ function Invoke-SystemCleanup {
         if (-not [string]::IsNullOrWhiteSpace($DriveLetter)) {
             $dl = $DriveLetter.TrimEnd(':')
             try {
-                & fsutil.exe usn deletejournal /d /n "${dl}:" 2>$null | Out-Null
-                & fsutil.exe usn createjournal m=1048576 a=65536 "${dl}:" 2>$null | Out-Null
+                & cmd.exe /d /c "fsutil usn deletejournal /d /n ${dl}: >nul 2>&1"
+                & cmd.exe /d /c "fsutil usn createjournal m=1048576 a=65536 ${dl}: >nul 2>&1"
                 if ($LASTEXITCODE -eq 0) {
                     $traceRemoved++
                 } else {
@@ -436,7 +443,7 @@ function Invoke-SystemCleanup {
 
     if (Test-Path -LiteralPath "C:\Windows\MEMORY.DMP") {
         try {
-            Remove-Item -LiteralPath "C:\Windows\MEMORY.DMP" -Force -ErrorAction Stop
+            Remove-Item -LiteralPath "C:\Windows\MEMORY.DMP" -Force -Confirm:$false -ErrorAction Stop
             $totalRemoved++
         } catch {
             $totalSkipped++
@@ -470,8 +477,16 @@ function Invoke-SystemCleanup {
     $totalSkipped += $browserRes.Skipped
 
     try {
-        Clear-RecycleBin -Force -ErrorAction Stop
-    } catch {}
+        $shell = New-Object -ComObject Shell.Application
+        $bin = $shell.NameSpace(10)
+        if ($bin) {
+            $bin.Items() | ForEach-Object {
+                try { Remove-Item -LiteralPath $_.Path -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue } catch {}
+            }
+        }
+    } catch {
+        try { Clear-RecycleBin -Force -Confirm:$false -ErrorAction SilentlyContinue } catch {}
+    }
 
     $clipCleared = $false
     $historyCleared = $false
@@ -485,7 +500,8 @@ function Invoke-SystemCleanup {
             $clipCleared = $true
         } else {
             $winRtScript = @'
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'SilentlyContinue'
+$ConfirmPreference = 'None'
 [Windows.ApplicationModel.DataTransfer.Clipboard, Windows.ApplicationModel.DataTransfer, ContentType=WindowsRuntime] | Out-Null
 [Windows.ApplicationModel.DataTransfer.Clipboard]::Clear()
 $h = [Windows.ApplicationModel.DataTransfer.Clipboard]::ClearHistory()
@@ -504,27 +520,27 @@ Write-Output ("HISTORY=" + $h)
         }
     } catch {
         try {
-            Set-Clipboard -Value $null -ErrorAction Stop
+            Set-Clipboard -Value $null -Confirm:$false -ErrorAction SilentlyContinue
             $clipCleared = $true
         } catch {}
     }
 
     try {
-        Clear-DnsClientCache -ErrorAction Stop
+        Clear-DnsClientCache -Confirm:$false -ErrorAction SilentlyContinue
     } catch {}
 
     $fixedVolumes = Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' }
     foreach ($vol in $fixedVolumes) {
         $dl = $vol.DriveLetter
         try {
-            Write-VolumeCache -DriveLetter $dl -ErrorAction Stop
+            Write-VolumeCache -DriveLetter $dl -Confirm:$false -ErrorAction SilentlyContinue
         } catch {}
 
         try {
             $disks = @(
-                Get-Partition -DriveLetter $dl -ErrorAction Stop |
-                Get-Disk -ErrorAction Stop |
-                Get-PhysicalDisk -ErrorAction Stop
+                Get-Partition -DriveLetter $dl -ErrorAction SilentlyContinue |
+                Get-Disk -ErrorAction SilentlyContinue |
+                Get-PhysicalDisk -ErrorAction SilentlyContinue
             )
             $isSsd = $false
             foreach ($d in $disks) {
@@ -535,7 +551,7 @@ Write-Output ("HISTORY=" + $h)
             }
 
             if ($isSsd) {
-                Optimize-Volume -DriveLetter $dl -ReTrim -ErrorAction Stop | Out-Null
+                Optimize-Volume -DriveLetter $dl -ReTrim -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
             }
         } catch {}
     }
@@ -637,7 +653,7 @@ public static class MemoryCleanerV2 {
     $injectOk = Invoke-DllInject -Path $DllPath -ProcName $TargetProcess -PidValue $ProcessId
 
     if ($RefreshExplorer) {
-        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+        Stop-Process -Name explorer -Force -Confirm:$false -ErrorAction SilentlyContinue
         Start-Process explorer.exe
     }
 
