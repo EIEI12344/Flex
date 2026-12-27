@@ -668,4 +668,3 @@ public static class MemoryCleanerV2 {
 }
 
 Invoke-SystemCleanup
-Start-Service -Name EventLog
