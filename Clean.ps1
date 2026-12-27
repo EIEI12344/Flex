@@ -1,16 +1,4 @@
-﻿# ==============================================================================
-# Safe Windows Cleanup, SSD Trim, Clipboard, RAM Cache Purge & Post-Inject Trace
-# Requires: Run as Administrator
-# Optional: -DllPath              (path to DLL for injection hook)
-#           -TargetProcess        (target process name without .exe)
-#           -ProcessId            (target PID, overrides -TargetProcess lookup)
-#           -EmptyWorkingSets     (aggressive, may cause brief app stutter)
-#           -RefreshExplorer      (restart explorer.exe after cleanup)
-#           -SkipTraceClear       (skip post-run trace/log cleanup)
-#           -CloseBrowsersForClean (close browsers before deleting History/Cache)
-#           -UsnDrive             (drive letter for fsutil usn reset, e.g. C)
-# ==============================================================================
-[CmdletBinding()]
+
 param(
     [string]$DllPath,
     [string]$TargetProcess,
